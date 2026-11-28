@@ -5,7 +5,7 @@ Guidance for AI coding agents working in this repository. Read this file fully b
 ## 1. Project overview
 
 - **Goal:** Reproduce **AnBridge** (`papers/anbridge-dsn26.pdf`) on a **Google Pixel 6 Pro (raven, Tensor gs101)**, and extend it so a TFLite workload inside a **pKVM protected VM (pVM)** uses a hardware **accelerator via I/O passthrough**.
-- **Prior work:** The AnBridge reproduction (TFLite in a pVM with a **Linux guest**) has already been done on Ubuntu. The task now is to port it to the Pixel and add accelerator access.
+- **Prior work:** The AnBridge reproduction (TFLite in a pVM with a **Linux guest**) has already been done on Ubuntu. The task now is to port it to the Pixel and add accelerator access. What I done(for your reference): https://hackmd.io/@305ut84LQB2E3RxOuVbWig/ByOGuhdofx   and    https://hackmd.io/@305ut84LQB2E3RxOuVbWig/HkE52SX3zx
 - **Why ASGARD:** AnBridge does not describe how its pVM accesses accelerators. Its Threats to Validity section (§VIII) says it assumes secure peripheral access through a "temporary peripheral donation model" and cites **ASGARD** for this. We therefore follow ASGARD's design (`papers/ASGARD.pdf`) for I/O passthrough.
 - **Important difference:** ASGARD was built on a **Rockchip RK3588S** board (Khadas Edge2) with Android 13 / kernel 5.10 pKVM, **not on a Pixel**. Its design must be adapted to gs101 (different IOMMU, interrupt and reset paths, different accelerator software stacks).
 - **ASGARD source (reference only):** https://github.com/yonsei-sslab/asgard
@@ -18,14 +18,14 @@ Guidance for AI coding agents working in this repository. Read this file fully b
 ### Hard rules (never break these)
 1. **Never run `fastboot flashing lock`** (or `lock_critical`) once custom images have been flashed.
 2. **Never flash `bootloader` or `radio` partitions** unless the user has explicitly approved it after an anti-rollback check against the device's current bootloader version (`fastboot getvar all`).
-3. **Never trigger or allow an OTA update.** The phone should stay on its current Android version (Android 14 at the time of writing) unless the user decides otherwise.
+3. **Never trigger or allow an OTA update.** The phone should stay on its current Android version (Android 14 at the time of writing) unless the user decides otherwise. Discussion is needed if we need another version.
 4. **Never run any command that writes to the device without the user's explicit "ok".** This includes `fastboot flash`, `fastboot erase`, `fastboot flashing unlock` (wipes all data), `fastboot oem ...`, `fastboot --set-active`, `fastboot update`, and `adb` commands that modify system, vendor or boot partitions.
 5. Before any flash, confirm there is a **known-good backup** (a matching factory image and the stock `boot.img`), and write down the recovery steps.
 
 ### Allowed without asking (read-only)
 - `adb devices`, `adb shell getprop`, `adb shell uname -a`, `adb logcat`, `adb shell dmesg` (if permitted), `adb shell /apex/com.android.virt/bin/vm info`
 - `fastboot devices`, `fastboot getvar ...`
-- Save these outputs under `docs/device/` with a date.
+- Append these outputs as a new timestamped entry in `docs/device/device-state-log.md` (see §4 Documentation rules).
 
 ### Ask first, even if low risk
 - `adb reboot`, `adb reboot bootloader`, `adb root`, `adb push` to `/data/local/tmp/`, and starting or stopping VMs with the `vm` tool.
@@ -56,7 +56,7 @@ Keep files organized by purpose. Propose new top-level folders before creating t
 ├── docs/              # all documentation (see below)
 │   ├── design/        # design proposals and decisions (one file per topic)
 │   ├── experiments/   # experiment logs: setup, commands, results
-│   ├── device/        # device state snapshots (getprop, getvar), flashing log
+│   ├── device/        # device-state-log.md (getprop, getvar, logs), flash-log.md
 │   └── references.md  # list of every external reference used, with URLs
 ├── host/              # host-side changes: pKVM / kernel patches, configs
 ├── guest/             # pVM guest: kernel configs, initrd, VM JSON configs
@@ -68,6 +68,10 @@ Keep files organized by purpose. Propose new top-level folders before creating t
 ### Documentation rules
 - **Every implementation step leaves a document** in `docs/`, containing: goal, what changed, why (with references), how to reproduce (exact commands), result, and open issues.
 - **Every flash or device-state change** gets an entry in `docs/device/flash-log.md`: date, build/image used, partitions touched, outcome.
+- **Events of the same kind go in the same file.** Do not create a new file per event or per day; append a new entry to the existing file (newest last).
+  - Each entry starts with a heading that has the local date and time (with timezone), followed by the repo commit at that time (`git rev-parse --short HEAD`, noting "+ uncommitted changes" if the tree is dirty).
+  - Raw command outputs go inside the entry (e.g. in `<details>` blocks), not in separate files.
+  - Current files: `docs/device/device-state-log.md` (device state checks and logs: getprop, getvar, dmesg, `vm info`, ...), `docs/device/flash-log.md` (flashes and other device-state changes).
 - Keep docs concise and factual.
 
 ## 5. Compute policy
@@ -92,7 +96,7 @@ Keep files organized by purpose. Propose new top-level folders before creating t
 - Code, comments, commit messages and files in this repo are in English.
 - Be explicit about uncertainty: separate what is verified (paper, source code, device output) from what is your inference.
 
-## 8. Working notes (to be verified, not final decisions)
+## 8. Working notes (to be verified and updated, not final decisions)
 
 These notes come from earlier discussion. Treat them as hypotheses until they are checked against the device or sources.
 
