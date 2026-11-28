@@ -805,3 +805,294 @@ reboot,factory_reset,1788418802]
 [zygote.critical_window.minute]: [10]
 ```
 </details>
+
+
+---
+
+## 2026-11-28 22:42 CST: Kernel cmdline, dmesg, IOMMU topology (via su, read-only)
+
+- Repo commit: `20b772d` (+ uncommitted changes)
+- System build: `Android/aosp_arm64/generic_arm64:14/UQ1A.240205.002/eng.headhe.20240301.203214:userdebug/test-keys`
+- Actions: `adb shell su 0 ...` read-only (`cat`, `ls`, `dmesg`). No writes, no reboot. User approved su use.
+
+### Summary
+- `su 0` works: `uid=0(root) ... context=u:r:su:s0`.
+- Kernel cmdline has `kvm-arm.mode=protected` (pKVM enabled from cmdline) and `swiotlb=noforce`, `log_buf_len=1024K`.
+- bootconfig: `androidboot.hypervisor.version = "kvm.arm-protected"`, `protected_vm.supported = "1"`,
+  `verifiedbootstate = "orange"`, `verifiedbooterror = "ERROR_VERIFICATION"`, `verifyerrorpart = "vbmeta"` (expected on an unlocked device with a non-stock system).
+- **dmesg has no boot log**: the 1 MB ring buffer has wrapped (67427 lines, kernel time 9.9 s .. 19246 s, almost all
+  watchdog / CPU hotplug / suspend noise). No pKVM, SysMMU, S2MPU, Mali or EdgeTPU lines. Getting the boot log needs a reboot
+  (ask user) followed immediately by `su 0 dmesg`. Full dmesg was not saved (no useful content).
+
+### IOMMU / S2MPU topology (verified from sysfs)
+| Device | Driver | Translating IOMMU (`iommu` link) | Related S2MPU nodes |
+|---|---|---|---|
+| GPU `1c500000.mali` | `mali` | **none** (no `iommu`, no `iommu_group` link) | `20080000.s2mpu_g3d0` .. `200b0000.s2mpu_g3d3` |
+| EdgeTPU `1ce00000.abrolhos` | `edgetpu_platform` | **`1cc40000.sysmmu`**, iommu_group 7 | `1cc60000.s2mpu` (next to its SysMMU) |
+
+- 27 `samsung-sysmmu` instances in `/sys/class/iommu`, 8 iommu_groups, many `*.s2mpu` platform devices (driver `s2mpu`).
+- Inference (not verified yet): the GPU translates addresses only with its own internal Mali MMU (page tables written by kbase)
+  and is protected by S2MPU, which checks permissions but does not translate. If so, a GPU passed to a pVM would see guest
+  physical addresses (GPA) in its page tables without any GPA->PA translation stage. The EdgeTPU sits behind a translating
+  SysMMU, so a GPA->PA mapping could in principle be programmed there.
+
+<details><summary>Raw: /proc/cmdline</summary>
+
+```
+stack_depot_disable=on kasan.stacktrace=off kvm-arm.mode=protected cgroup_disable=pressure cgroup.memory=nokmem rcupdate.rcu_expedited=1 rcu_nocbs=0-7 clocksource=arch_sys_counter root=/dev/ram0 firmware_class.path=/vendor/firmware reserve-fimc=0xffffff90f9fe0000 clk_ignore_unused loop.max_part=7 coherent_pool=4M no_console_suspend softlockup_panic=1 cgroup_disable=memory disable_dma32=on dyndbg="func alloc_contig_dump_pages +p" printk.devkmsg=on cma_sysfs.experimental=Y swiotlb=noforce at24.write_timeout=100 log_buf_len=1024K bootconfig console=null exynos_drm.panel_name=samsung-s6e3hc3 tcpci_max77759.conf_sbu=0 id_aa64mmfr1.vh=0  bootconfig
+```
+</details>
+
+<details><summary>Raw: bootconfig, IOMMU sysfs, device links</summary>
+
+```
+### /proc/bootconfig
+androidboot.boot_devices = "14700000.ufs"
+androidboot.hardware = "raven"
+androidboot.hardware.platform = "gs101"
+androidboot.hardware.ddr = "12GB", "Micron", "LPDDR5", "ff05"
+androidboot.hardware.ufs = "128GB", "SKHynix"
+androidboot.hardware.sku = "GLU0G"
+androidboot.hardware.radio.subtype = "0"
+androidboot.hardware.color = "GLD"
+androidboot.hardware.coo = "CN"
+androidboot.debug_level = "0x4948"
+androidboot.serialno = "1C291FDEE004KF"
+androidboot.bootreason = "reboot", "uvlo", "pmic", "main"
+androidboot.force_normal_boot = "1"
+androidboot.slot_suffix = "_b"
+androidboot.revision = "MP1.0"
+androidboot.ddr_info = "Micron"
+androidboot.ddr_size = "12GB"
+androidboot.dtbo_idx = "11"
+androidboot.ramdump = "disabled"
+androidboot.bootloader = "slider-1.2-9152140"
+androidboot.theme = "1"
+androidboot.secure_boot = "PRODUCTION"
+androidboot.wificountrycode = "00"
+androidboot.verifiedbootstate = "orange"
+androidboot.verifiedbooterror = "ERROR_VERIFICATION"
+androidboot.verifyerrorpart = "vbmeta"
+androidboot.cdt_hwid = "0x00020206000100000100000000000000"
+androidboot.bootdevice = "14700000.ufs"
+androidboot.hw.soc.rev = "3"
+androidboot.hw.soc.id = "0b8d8e5576d0"
+androidboot.primary_panel_drv = "panel-samsung-s6e3hc3"
+androidboot.hypervisor.version = "kvm.arm-protected"
+androidboot.hypervisor.vm.supported = "1"
+androidboot.hypervisor.protected_vm.supported = "1"
+androidboot.boottime = "0BLE:44", "1BLL:3", "1BLE:1176", "2BLL:32", "2BLE:2439", "3BLL:20", "3BLE:1114", "SW:0", "KL:19", "KD:0", "ODT:13", "AVB:22", "FWL:153"
+### /sys/class/iommu
+1a090000.sysmmu
+1a510000.sysmmu
+1a540000.sysmmu
+1a880000.sysmmu
+1ad00000.sysmmu
+1b080000.sysmmu
+1b780000.sysmmu
+1b7b0000.sysmmu
+1b7e0000.sysmmu
+1baa0000.sysmmu
+1bad0000.sysmmu
+1bb00000.sysmmu
+1bc70000.sysmmu
+1bca0000.sysmmu
+1bcd0000.sysmmu
+1bd00000.sysmmu
+1bd30000.sysmmu
+1c100000.sysmmu
+1c110000.sysmmu
+1c120000.sysmmu
+1c660000.sysmmu
+1c690000.sysmmu
+1c710000.sysmmu
+1c870000.sysmmu
+1c8a0000.sysmmu
+1ca40000.sysmmu
+1cc40000.sysmmu
+### iommu_groups count
+8
+### platform devices: sysmmu / s2mpu / gpu / tpu
+100b0000.TPU
+102b0000.s2mpu
+11070000.s2mpu
+11880000.s2mpu
+14480000.s2mpu
+17040000.s2mpu
+17462900.pd-tpu
+17590000.s2mpu
+1a090000.sysmmu
+1a510000.sysmmu
+1a520000.s2mpu
+1a540000.sysmmu
+1a550000.s2mpu
+1a880000.sysmmu
+1a8a0000.s2mpu
+1ad00000.sysmmu
+1ad20000.s2mpu
+1b080000.sysmmu
+1b0a0000.s2mpu
+1b780000.sysmmu
+1b7a0000.s2mpu
+1b7b0000.sysmmu
+1b7d0000.s2mpu
+1b7e0000.sysmmu
+1b800000.s2mpu
+1baa0000.sysmmu
+1bac0000.s2mpu
+1bad0000.sysmmu
+1baf0000.s2mpu
+1bb00000.sysmmu
+1bb20000.s2mpu
+1bc70000.sysmmu
+1bc90000.s2mpu
+1bca0000.sysmmu
+1bcc0000.s2mpu
+1bcd0000.sysmmu
+1bcf0000.s2mpu
+1bd00000.sysmmu
+1bd20000.s2mpu
+1bd30000.sysmmu
+1bd50000.s2mpu
+1c100000.sysmmu
+1c110000.sysmmu
+1c120000.sysmmu
+1c160000.s2mpu
+1c170000.s2mpu
+1c180000.s2mpu
+1c500000.mali
+1c660000.sysmmu
+1c680000.s2mpu
+1c690000.sysmmu
+1c6b0000.s2mpu
+1c710000.sysmmu
+1c730000.s2mpu
+1c870000.sysmmu
+1c890000.s2mpu
+1c8a0000.sysmmu
+1c8c0000.s2mpu
+1ca40000.sysmmu
+1ca60000.s2mpu
+1cc40000.sysmmu
+1cc60000.s2mpu
+1ce00000.abrolhos
+20080000.s2mpu_g3d0
+20090000.s2mpu_g3d1
+200a0000.s2mpu_g3d2
+200b0000.s2mpu_g3d3
+20c70000.s2mpu
+abrolhos
+dbgdev-pd-tpu
+iommu_group_tpu
+trusty:faceauth_tpu_dma_heap
+### drivers
+edgetpu_platform
+mali
+mali-mgm
+mali-pcm
+s2mpu
+samsung-sysmmu
+sysmmu-group
+### 1c500000.mali
+lrwxrwxrwx  1 root root    0 2024-03-04 04:29 driver -> ../../../bus/platform/drivers/mali
+lrwxrwxrwx  1 root root    0 2024-03-04 04:29 supplier:genpd:genpd:0:1c500000.mali -> ../../virtual/devlink/genpd:genpd:0:1c500000.mali--platform:1c500000.mali
+lrwxrwxrwx  1 root root    0 2024-03-04 04:29 supplier:genpd:genpd:1:1c500000.mali -> ../../virtual/devlink/genpd:genpd:1:1c500000.mali--platform:1c500000.mali
+lrwxrwxrwx  1 root root    0 2024-03-04 04:29 supplier:platform:17461e00.pd-g3d -> ../../virtual/devlink/platform:17461e00.pd-g3d--platform:1c500000.mali
+lrwxrwxrwx  1 root root    0 2024-03-04 04:29 supplier:platform:17462000.pd-embedded_g3d -> ../../virtual/devlink/platform:17462000.pd-embedded_g3d--platform:1c500000.mali
+supplier:genpd:genpd:0:1c500000.mali
+supplier:genpd:genpd:1:1c500000.mali
+supplier:platform:17461e00.pd-g3d
+supplier:platform:17462000.pd-embedded_g3d
+### 1ce00000.abrolhos
+ls: /sys/bus/platform/devices/1ce00000.abrolhos/: Permission denied
+### s2mpu_g3d0 consumers
+driver_override
+### 1ce00000.abrolhos (su)
+lrwxrwxrwx 1 root   root      0 2024-03-04 04:29 driver -> ../../../bus/platform/drivers/edgetpu_platform
+lrwxrwxrwx 1 root   root      0 2024-03-04 04:29 iommu -> ../1cc40000.sysmmu/iommu/1cc40000.sysmmu
+lrwxrwxrwx 1 root   root      0 2024-03-04 04:29 iommu_group -> ../../../kernel/iommu_groups/7
+lrwxrwxrwx 1 root   root      0 2024-03-04 04:29 supplier:platform:1cc40000.sysmmu -> ../../virtual/devlink/platform:1cc40000.sysmmu--platform:1ce00000.abrolhos
+### DT: mali iommus / s2mpu props
+G3D@100B0000
+abrolhos@1CE00000
+dbgdev-pd-embedded_g3d
+dbgdev-pd-g3d
+mali@1C500000
+pd-embedded_g3d@17462000
+pd-g3d@17461E00
+s2mpu_g3d0
+s2mpu_g3d1
+s2mpu_g3d2
+s2mpu_g3d3
+```
+</details>
+
+
+---
+
+## 2026-11-28 22:54 CST: Accelerator software stack and GSA (via su, read-only)
+
+- Repo commit: `71bff5c` (+ uncommitted changes)
+- System build: unchanged (see first entry)
+- Actions: `adb shell su 0 ...` read-only (`ls`, `cat`, `find`). No writes.
+
+### Summary
+- GPU: `gpuinfo` = **Mali-G78 20 cores r0p1 0x9202**. No Mali firmware file found under `/vendor` or `/odm`.
+  Userspace is closed Android blobs: `/vendor/lib64/egl/libGLES_mali.so`, `/vendor/lib64/hw/vulkan.mali.so`.
+- EdgeTPU (`abrolhos`): firmware **`/vendor/firmware/google/edgetpu-abrolhos.fw`**. Its only supplier link is `1cc40000.sysmmu`.
+  Closed userspace: `libdarwinn_hal.so`, `libedgetpu_client.google.so`, `libedgetpu_tflite_compiler.so`,
+  NNAPI HAL `android.hardware.neuralnetworks@service-darwinn-aidl` (running), `vendor.google.edgetpu_vendor_service` (stopped).
+  An ARM NN NNAPI HAL is also running: `android.hardware.neuralnetworks@1.3-service-armnn`.
+- GSA: platform device `17c90000.gsa-ns` (+ `gsa_gsc@0`), drivers `gsa`, `gsa-gsc`, `sjtag_gsa`.
+
+<details><summary>Raw output</summary>
+
+```
+### date
+2026-11-28 22:54 CST
+### gsa devices/drivers
+17c90000.gsa-ns
+17c90000.gsa-ns:gsa_gsc@0
+sjtag_gsa
+gsa
+gsa-gsc
+### /vendor/firmware (tpu/mali/gsa)
+### mali gpuinfo
+Mali-G78 20 cores r0p1 0x9202
+### edgetpu sysfs
+abrolhos
+edgetpu-soc
+ls: /sys/class/edgetpu/abrolhos/: Permission denied
+### tpu-related HAL services
+[init.svc.edgetpu_logging]: [running]
+[init.svc.edgetpu_vendor_service]: [stopped]
+[init.svc.hal_neuralnetworks_darwinn]: [running]
+[init.svc.neuralnetworks_hal_service_armnn]: [running]
+### abrolhos supplier links (gsa?)
+supplier:platform:1cc40000.sysmmu
+### find tpu/mali firmware & libs
+/vendor/etc/init/android.hardware.neuralnetworks@service-darwinn-aidl.rc
+/vendor/etc/init/vendor.google.edgetpu_vendor_service@1.0-service.rc
+/vendor/etc/init/android.hardware.edgetpu.logging@service-edgetpu-logging.rc
+/vendor/etc/vintf/manifest/vendor.google.edgetpu_vendor_service@1.0-service.xml
+/vendor/etc/vintf/manifest/android.hardware.neuralnetworks@service-darwinn-aidl.xml
+/vendor/lib/libedgetpu_client.google.so
+/vendor/lib/libedgetpu_util.so
+/vendor/bin/hw/android.hardware.neuralnetworks@service-darwinn-aidl
+/vendor/bin/hw/android.hardware.edgetpu.logging@service-edgetpu-logging
+/vendor/bin/hw/vendor.google.edgetpu_vendor_service@1.0-service
+/vendor/firmware/google/edgetpu-abrolhos.fw
+/vendor/lib64/com.google.edgetpu_app_service-V2-ndk.so
+/vendor/lib64/com.google.edgetpu_vendor_service-V2-ndk.so
+/vendor/lib64/libdarwinn_hal.so
+/vendor/lib64/libedgetpu_client.google.so
+/vendor/lib64/libedgetpu_tflite_compiler.so
+/vendor/lib64/libedgetpu_util.so
+### neuralnetworks HAL binaries
+android.hardware.neuralnetworks@1.3-service-armnn
+android.hardware.neuralnetworks@service-darwinn-aidl
+### mali userspace
+libGLES_mali.so
+vulkan.mali.so
+```
+</details>
