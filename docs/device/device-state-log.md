@@ -1096,3 +1096,724 @@ libGLES_mali.so
 vulkan.mali.so
 ```
 </details>
+
+
+---
+
+## 2026-11-28 23:06 CST: Which driver controls each S2MPU (via su, read-only)
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- System build: unchanged (see first entry)
+- Actions: `adb shell su 0 ...` read-only (`cat`, `ls`, `grep /proc/kallsyms`). No writes.
+
+### Summary
+- GPU S2MPUs (`s2mpu_g3d0..3`) have DT compatible **`google,s2mpu`** and **no platform driver bound**.
+- Only `11880000.s2mpu` and `14480000.s2mpu` are bound to the `s2mpu` kernel module (compatible `google,gs101-s2mpu-v1`,
+  the non-pKVM driver from `kernel/gs` `drivers/soc/google/s2mpu/`).
+- The kernel exports `pkvm_iommu_s2mpu_register`, `pkvm_iommu_sysmmu_sync_register`, `pkvm_iommu_suspend`,
+  `pkvm_iommu_resume`, `pkvm_iommu_finalize` (built-in, from ACK `arch/arm64/kvm/iommu/s2mpu.c` and `arch/arm64/kvm/iommu.c`).
+- Inference: the `google,s2mpu` instances (incl. GPU) are registered with and controlled by the pKVM hypervisor (EL2).
+- Mali DT node has no `iommus` property (props listed below).
+
+<details><summary>Raw output</summary>
+
+```
+### date
+2026-11-28 23:06 CST
+### s2mpu_g3d0 DT compatible / props
+google,s2mpu
+compatible
+name
+phandle
+power-domain-id
+reg
+### mali DT props (iommus? s2mpu?)
+#cooling-cells compatible ect-coeff-index g3d_genpd_name gpu0_cmu_cal_id gpu1_cmu_cal_id gpu_dvfs_clockdown_hysteresis gpu_dvfs_governor gpu_dvfs_max_freq gpu_dvfs_min_freq gpu_dvfs_min_freq_compute gpu_dvfs_qos_bts_scenario gpu_dvfs_qos_bts_threshold gpu_dvfs_table_size_v1 gpu_dvfs_table_size_v2 gpu_dvfs_table_v1 gpu_dvfs_table_v2 gpu_pm_autosuspend_delay gpu_pmu_status_local_pwr_mask gpu_pmu_status_reg_offset gpu_power_coeff interrupt-names interrupts name phandle physical-memory-group-manager power-domain-names power-domains power_policy priority-control-manager reg 
+### s2mpu driver module
+total 0
+lrwxrwxrwx 1 root root    0 2024-03-04 04:52 11880000.s2mpu -> ../../../../devices/platform/11880000.s2mpu
+lrwxrwxrwx 1 root root    0 2024-03-04 04:52 14480000.s2mpu -> ../../../../devices/platform/14480000.s2mpu
+--w------- 1 root root 4096 2024-03-04 04:52 bind
+lrwxrwxrwx 1 root root    0 2024-03-04 04:52 module -> ../../../../module/s2mpu
+--w------- 1 root root 4096 2024-03-04 04:52 uevent
+--w------- 1 root root 4096 2024-03-04 04:52 unbind
+../../../../module/s2mpu
+### kallsyms pkvm iommu / s2mpu
+$d.1 [s2mpu]
+$d.102 [s2mpu]
+$d.103 [s2mpu]
+$d.106 [s2mpu]
+$d.108 [s2mpu]
+$d.110 [s2mpu]
+$d.112 [s2mpu]
+$d.114 [s2mpu]
+$d.116 [s2mpu]
+$d.118 [s2mpu]
+$d.120 [s2mpu]
+$d.122 [s2mpu]
+$d.125 [s2mpu]
+$d.127 [s2mpu]
+$d.129 [s2mpu]
+$d.131 [s2mpu]
+$d.133 [s2mpu]
+$d.136 [s2mpu]
+$d.138 [s2mpu]
+$d.140 [s2mpu]
+$d.142 [s2mpu]
+$d.144 [s2mpu]
+$d.146 [s2mpu]
+$d.148 [s2mpu]
+$d.150 [s2mpu]
+$d.152 [s2mpu]
+$d.154 [s2mpu]
+$d.157 [s2mpu]
+$d.159 [s2mpu]
+$d.169 [s2mpu]
+$d.170 [s2mpu]
+$d.171 [s2mpu]
+$d.173 [s2mpu]
+$d.174 [s2mpu]
+$d.175 [s2mpu]
+$d.176 [s2mpu]
+$d.177 [s2mpu]
+$d.2 [s2mpu]
+$d.21 [s2mpu]
+$d.23 [s2mpu]
+### driver of each s2mpu device
+/system/bin/sh: syntax error: unexpected 'do'
+### kallsyms (functions only) pkvm/iommu/s2mpu
+.Ltmp101 [s2mpu]
+.Ltmp104 [s2mpu]
+.Ltmp113 [s2mpu]
+.Ltmp120 [s2mpu]
+.Ltmp123 [s2mpu]
+.Ltmp90 [s2mpu]
+.Ltmp95 [s2mpu]
+.Ltmp98 [s2mpu]
+__cfi_check [s2mpu]
+__cfi_check_fail [s2mpu]
+__cfi_jt_cleanup_module [s2mpu]
+__cfi_jt_end [s2mpu]
+__cfi_jt_init_module [s2mpu]
+__cfi_jt_start [s2mpu]
+__kstrtab_pkvm_iommu_finalize 
+__kstrtab_pkvm_iommu_resume 
+__kstrtab_pkvm_iommu_s2mpu_register 
+__kstrtab_pkvm_iommu_suspend 
+__kstrtab_pkvm_iommu_sysmmu_sync_register 
+__kstrtab_s2mpu_close [s2mpu]
+__kstrtab_s2mpu_fwnode_to_info [s2mpu]
+__kstrtab_s2mpu_open [s2mpu]
+__kstrtab_s2mpu_restore [s2mpu]
+__kstrtabns_pkvm_iommu_finalize 
+__kstrtabns_pkvm_iommu_resume 
+__kstrtabns_pkvm_iommu_s2mpu_register 
+__kstrtabns_pkvm_iommu_suspend 
+__kstrtabns_pkvm_iommu_sysmmu_sync_register 
+__kstrtabns_s2mpu_close [s2mpu]
+__kstrtabns_s2mpu_fwnode_to_info [s2mpu]
+__kstrtabns_s2mpu_open [s2mpu]
+__kstrtabns_s2mpu_restore [s2mpu]
+__ksymtab_pkvm_iommu_finalize 
+__ksymtab_pkvm_iommu_resume 
+__ksymtab_pkvm_iommu_s2mpu_register 
+__ksymtab_pkvm_iommu_suspend 
+__ksymtab_pkvm_iommu_sysmmu_sync_register 
+__ksymtab_s2mpu_close [s2mpu]
+__ksymtab_s2mpu_fwnode_to_info [s2mpu]
+__ksymtab_s2mpu_open [s2mpu]
+__ksymtab_s2mpu_restore [s2mpu]
+__mod_of__s2mpu_of_match_device_table [s2mpu]
+__this_module [s2mpu]
+_note_7 [s2mpu]
+cleanup_module [s2mpu]
+cleanup_module.cfi_jt [s2mpu]
+decompose [s2mpu]
+gran_shift [s2mpu]
+info_list [s2mpu]
+init_module.cfi_jt [s2mpu]
+init_s2mpu_driver.init_done 
+init_s2mpu_driver.lock 
+open_close_granule [s2mpu]
+pkvm_iommu_driver_init 
+pkvm_iommu_finalize 
+pkvm_iommu_finalize.cfi_jt 
+pkvm_iommu_register 
+pkvm_iommu_resume 
+pkvm_iommu_resume.cfi_jt 
+pkvm_iommu_s2mpu_register 
+### driver of each s2mpu device
+);  echo "${d##*/} -> ${drv:-<none>} | $comp";done;: syntax error: unmatched '('
+### drivers that have s2mpu devices bound
+/sys/bus/platform/drivers/s2mpg1x_gpio:
+/sys/bus/platform/drivers/s2mpu:
+11880000.s2mpu
+14480000.s2mpu
+### compatible of non-g3d s2mpu (11880000)
+google,gs101-s2mpu-v1
+```
+</details>
+
+
+---
+
+## 2026-11-28 23:18 CST: Mali kbase build type and DT names (via su, read-only)
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- System build: unchanged (see first entry)
+- Actions: `adb shell su 0 ...` read-only (`grep /proc/kallsyms`, `cat /proc/device-tree/...`, `ls /sys`). No writes.
+
+### Summary
+- kbase is a **Job Manager (JM)** build: `kbase_csf_` symbols 0, `kbase_jd_` 24, `kbase_js_` 21, `kbase_job_slot` 8.
+- Mali DT `interrupt-names` = `JOB MMU GPU`; `power-domain-names` = `top cores`.
+- Mali sysfs has JM attributes (`js_scheduling_period`, `js_timeouts`, `js_ctx_scheduling_mode`, `reset_timeout`).
+
+<details><summary>Raw output</summary>
+
+```
+### date
+2026-11-28 23:18 CST
+### kbase symbol counts: csf vs jm
+8
+grep: /proc/kallsyms: Permission denied
+grep: /proc/kallsyms: Permission denied
+### kbase module + version
+mali_kbase
+mali_pixel
+cat: /sys/module/mali_kbase/version: Permission denied
+cat: /sys/module/mali_kbase/srcversion: Permission denied
+### mali sysfs attributes
+available_frequencies available_governors clock_info core_mask cur_freq dma_buf_gpu_mem driver driver_override dvfs_period dvfs_table governor gpuinfo hint_max_freq hint_min_freq js_ctx_scheduling_mode js_scheduling_period js_timeouts kprcs lp_mem_pool_max_size lp_mem_pool_size max_freq mem_pool_max_size mem_pool_size mempool min_freq misc modalias of_node pm_poweroff power power_policy power_stats reset_timeout scaling_max_freq scaling_min_compute_freq scaling_min_freq scheduling soft_job_timeout subsystem supplier:genpd:genpd:0:1c500000.mali supplier:genpd:genpd:1:1c500000.mali supplier:platform:17461e00.pd-g3d supplier:platform:17462000.pd-embedded_g3d time_in_state total_gpu_mem trans_stat uevent uid_time_in_state uid_time_in_state_h utilization 
+### mmu / reset symbols
+### mali_kbase params
+corestack_driver_control 
+### kallsyms counts (each via su)
+kbase_csf_: 0
+kbase_jd_: 24
+kbase_job_slot: 8
+kbase_js_: 21
+### mmu/reset symbols
+/system/bin/sh: kbase_pm_do_reset: inaccessible or not found
+/system/bin/sh: kbase_pm_init_hw: inaccessible or not found
+/system/bin/sh: entry_set_ate: inaccessible or not found
+/system/bin/sh: kbase_mmu_insert_pages: inaccessible or not found
+### mali DT interrupt-names / power-domain-names
+JOB MMU GPU 
+top cores 
+```
+</details>
+
+
+---
+
+## 2026-11-28 23:32 CST: AVF tooling, Microdroid images, pvmfw, OpenCL libs (read-only)
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- System build: unchanged (see first entry)
+- Actions: `vm help` / `vm run --help` / `vm run-microdroid --help` (no VM started), `su 0 ls/cat/grep`. No writes.
+
+### Summary
+- `vm` subcommands: run-app, run-microdroid, run, list, info, create-partition, create-idsig.
+  `run-microdroid` has `--protected`, `--mem`, `--debug`, `--console`, `--log`; **no `--devices` option** (no AVF device assignment CLI in this AVF version).
+- Microdroid kernel in the virt APEX: **`6.1.25-android14-6`** (`/apex/com.android.virt/etc/fs/microdroid_kernel`); default `memory_mib` 256.
+- `pvmfw_a` / `pvmfw_b` partitions exist (1 MiB). No `/vendor/etc/avf` (no `assignable_devices.xml`).
+- Host has `/vendor/lib64/libOpenCL.so`, `/vendor/lib64/libOpenCL-pixel.so` and `/vendor/lib64/egl/libGLES_mali.so`.
+
+<details><summary>Raw output</summary>
+
+```
+### date
+2026-11-28 23:32 CST
+### vm help
+Usage: vm <COMMAND>
+
+Commands:
+  run-app           Run a virtual machine with a config in APK
+  run-microdroid    Run a virtual machine with Microdroid inside
+  run               Run a virtual machine
+  list              List running virtual machines
+  info              Print information about virtual machine support
+  create-partition  Create a new empty partition to be used as a writable partition for a VM
+  create-idsig      Creates or update the idsig file by digesting the input APK file
+  help              Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+### vm run help
+Run a virtual machine
+
+Usage: vm run [OPTIONS] <CONFIG>
+
+Arguments:
+  <CONFIG>  Path to VM config JSON
+
+Options:
+      --name <NAME>                    Name of VM
+      --cpu-topology <CPU_TOPOLOGY>    Run VM with vCPU topology matching that of the host. If unspecified, defaults to 1 vCPU [default: one_cpu]
+      --task-profiles <TASK_PROFILES>  Comma separated list of task profile names to apply to the VM
+      --console <CONSOLE>              Path to file for VM console output
+      --log <LOG>                      Path to file for VM log output
+      --gdb <GDB>                      Port at which crosvm will start a gdb server to debug guest kernel. Note: this is only supported on Android kernels android14-5.15 and higher
+  -h, --help                           Print help
+### vm run-microdroid help
+Run a virtual machine with Microdroid inside
+
+Usage: vm run-microdroid [OPTIONS]
+
+Options:
+      --work-dir <WORK_DIR>            Path to the directory where VM-related files (e.g. instance.img, apk.idsig, etc.) will be stored. If not specified a random directory under /data/local/tmp/microdroid will be created and used
+      --name <NAME>                    Name of VM
+      --storage <STORAGE>              Path to the file backing the storage. Created if the option is used but the path does not exist in the device
+      --storage-size <STORAGE_SIZE>    Size of the storage. Used only if --storage is supplied but path does not exist Default size is 10*1024*1024
+      --console <CONSOLE>              Path to file for VM console output
+      --log <LOG>                      Path to file for VM log output
+      --debug <DEBUG>                  Debug level of the VM. Supported values: "none" (default), and "full" [default: full]
+  -p, --protected                      Run VM in protected mode
+  -m, --mem <MEM>                      Memory size (in MiB) of the VM. If unspecified, defaults to the value of `memory_mib` in the VM config file
+      --cpu-topology <CPU_TOPOLOGY>    Run VM with vCPU topology matching that of the host. If unspecified, defaults to 1 vCPU [default: one_cpu]
+      --task-profiles <TASK_PROFILES>  Comma separated list of task profile names to apply to the VM
+      --gdb <GDB>                      Port at which crosvm will start a gdb server to debug guest kernel. Note: this is only supported on Android kernels android14-5.15 and higher
+  -h, --help                           Print help
+### virt apex etc/fs
+/apex/com.android.virt/etc:
+total 3324
+drwxr-xr-x 2 root   shell     4096 1970-01-01 08:00 classpaths
+drwxr-xr-x 2 root   shell     4096 1970-01-01 08:00 fs
+-rw-r--r-- 1 system system     809 1970-01-01 08:00 init.rc
+-rw-r--r-- 1 system system     445 1970-01-01 08:00 microdroid.json
+-rw-r--r-- 1 system system 1688596 1970-01-01 08:00 microdroid_initrd_debuggable.img
+-rw-r--r-- 1 system system 1688432 1970-01-01 08:00 microdroid_initrd_normal.img
+drwxr-xr-x 2 root   shell     4096 1970-01-01 08:00 permissions
+
+/apex/com.android.virt/etc/fs:
+total 53708
+-rw-r--r-- 1 system system 13402112 1970-01-01 08:00 microdroid_kernel
+-rw-r--r-- 1 system system 42656000 1970-01-01 08:00 microdroid_super.img
+-rw-r--r-- 1 system system    65536 1970-01-01 08:00 microdroid_vbmeta.img
+### pvmfw partition
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 pvmfw_a -> /dev/block/sda17
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 pvmfw_b -> /dev/block/sda25
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_a -> /dev/block/sda14
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_b -> /dev/block/sda22
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_system_a -> /dev/block/sda15
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_system_b -> /dev/block/sda23
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_vendor_a -> /dev/block/sda16
+lrwxrwxrwx 1 root root 16 2020-01-01 20:00 vbmeta_vendor_b -> /dev/block/sda24
+### OpenCL / GLES libs on host
+ls: /system/lib64/libOpenCL*: No such file or directory
+
+-rw-r--r-- 1 root root  10584 2009-01-01 08:00 /vendor/lib64/libOpenCL-pixel.so
+-rw-r--r-- 1 root root  10440 2009-01-01 08:00 /vendor/lib64/libOpenCL.so
+
+/vendor/lib64/egl:
+total 41512
+-rw-r--r-- 1 root root 42507568 2009-01-01 08:00 libGLES_mali.so
+### virt props
+[ro.virtual_ab.compression.enabled]: [true]
+[ro.virtual_ab.compression.xor.enabled]: [true]
+[ro.virtual_ab.enabled]: [true]
+[ro.virtual_ab.io_uring.enabled]: [true]
+[ro.virtual_ab.userspace.snapshots.enabled]: [true]
+### microdroid_kernel version string
+Linux version 6.1.25-android14-6-00259-ge6c15792a6de-ab10180051 (build-user@build-host)
+
+### microdroid.json
+{
+  "kernel": "/apex/com.android.virt/etc/fs/microdroid_kernel",
+  "disks": [
+    {
+      "partitions": [
+        {
+          "label": "vbmeta_a",
+          "path": "/apex/com.android.virt/etc/fs/microdroid_vbmeta.img"
+        },
+        {
+          "label": "super",
+          "path": "/apex/com.android.virt/etc/fs/microdroid_super.img"
+        }
+      ],
+      "writable": false
+    }
+  ],
+  "memory_mib": 256,
+  "platform_version": "~1.0"
+}
+
+### pvmfw image size / avb footer present?
+1048576
+### AVF assignable devices xml?
+ls: /vendor/etc/avf: No such file or directory
+### virt apex version / build
+package:com.android.virt versionCode:2
+```
+</details>
+
+---
+
+## 2026-11-29 13:23 CST: reboot to bootloader, fastboot not visible on Windows
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- Before: extracted `bootloader-raven-slider-14.5-12088207.img` (14,125,140 B), `radio-raven-g5123b-135085-240517-b-11857288.img` (97,566,860 B),
+  `image-raven-ap2a.240905.003.f1.zip` (2,695,275,481 B) to `E:\pixel\images\raven-ap2a.240905.003.f1\` (zip CRC checked on read).
+- `adb reboot bootloader` (user ok) returned 0. The phone left adb.
+- `fastboot devices` stayed empty for 60 s.
+- Windows PnP shows the phone in bootloader mode with no driver:
+  ```
+  Status Class FriendlyName
+  ------ ----- ------------
+  Error        Pixel 6 Pro
+  ```
+- Cause [I, strong]: no Windows driver bound to the fastboot (bootloader) USB interface. adb mode worked because a different interface/driver is used.
+- Fix candidate: Google USB Driver r13 (`usb_driver_r13-windows.zip`, https://developer.android.com/studio/run/win-usb; download needs the user to accept the Android SDK License),
+  installed via Device Manager > Update driver > Browse (https://developer.android.com/studio/run/oem-usb). Not installed yet; waiting for the user.
+- `fastboot getvar all`: not run yet (device not visible).
+
+### 2026-11-29 13:35 CST: Google USB Driver checked (not installed yet)
+- User downloaded `E:\pixel\usb_driver_r13-windows.zip` (8,682,039 B, SHA-256 `360b01d3dfb6c41621a3a64ae570dfac2c9a40cca1b5a1f136ae90d02f5e9e0b`); extracted to `E:\pixel\tools\usb_driver\`.
+- Phone in bootloader, Windows hardware IDs: `USB\VID_18D1&PID_4EE0&REV_0100`, `USB\VID_18D1&PID_4EE0`.
+- `android_winusb.inf` (DriverVer 08/28/2014,11.0.0000.00000) line 104 under `[Google.NTamd64]`:
+  `%SingleBootLoaderInterface% = USB_Install, USB\VID_18D1&PID_4EE0`, with `SingleBootLoaderInterface = "Android Bootloader Interface"`. So the driver covers this device.
+
+---
+
+## 2026-11-29 13:33 CST: `fastboot getvar all` (before flashing AP2A.240905.003.F1)
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- Google USB Driver r13 installed by the user (Device Manager). `fastboot devices`: `1C291FDEE004KF fastboot`.
+- Key values:
+  - `version-bootloader: slider-1.2-9152140`, `version-baseband: g5123b-107485-221101-B-9242015`, `version: Little-Kernel-2.0-gf51fbcb35`
+  - `product: raven`, `hw-revision: MP1.0`, `unlocked: yes`, `secure-boot: PRODUCTION`, `dpm: userdebug,101`
+  - `current-slot: b`; slot b: `successful yes`, `retry-count 2`, `fastboot-ok yes`; slot a: `successful no`, `retry-count 3`, `unbootable no`, `fastboot-ok no`
+  - Dynamic partitions on slot a are empty (`system_ext_a/product_a/vendor_a/vendor_dlkm_a: 0x0`, `system_a: 0x18a1000`), so slot a cannot boot Android today.
+  - `battery-soc: 97 %`, `max-download-size: 0xf900000`
+- Gate check (user rule): current bootloader `slider-1.2-9152140` (build 9152140, baseband dated 221101) is older than image `slider-14.5-12088207`, so flashing is an upgrade. OK to proceed per rule, pending user ok for each write.
+
+<details><summary>raw output</summary>
+
+```
+(bootloader) battery-current:1 mA
+(bootloader) battery-soc:97 %
+(bootloader) battery-soc-ok:yes
+(bootloader) battery-voltage:4393 mV
+(bootloader) current-slot:b
+(bootloader) ddr-manu:Micron
+(bootloader) ddr-size:12GB
+(bootloader) ddr-type:LPDDR5
+(bootloader) dpm:userdebug,101
+(bootloader) enter-reason:reboot bootloader
+(bootloader) erase-block-size:0x1000
+(bootloader) fdevinit-count:1
+(bootloader) fdevinit-set-time:1
+(bootloader) fdevinit-total-time:1
+(bootloader) has-slot:persist:no
+(bootloader) has-slot:klog:no
+(bootloader) has-slot:misc:no
+(bootloader) has-slot:frp:no
+(bootloader) has-slot:efs:no
+(bootloader) has-slot:efs_backup:no
+(bootloader) has-slot:modem_userdata:no
+(bootloader) has-slot:metadata:no
+(bootloader) has-slot:fips:no
+(bootloader) has-slot:dtbo:yes
+(bootloader) has-slot:vendor_boot:yes
+(bootloader) has-slot:modem:yes
+(bootloader) has-slot:boot:yes
+(bootloader) has-slot:vbmeta:yes
+(bootloader) has-slot:vbmeta_system:yes
+(bootloader) has-slot:vbmeta_vendor:yes
+(bootloader) has-slot:pvmfw:yes
+(bootloader) has-slot:super:no
+(bootloader) has-slot:userdata:no
+(bootloader) has-slot:bl1:yes
+(bootloader) has-slot:pbl:yes
+(bootloader) has-slot:bl2:yes
+(bootloader) has-slot:dram_train:yes
+(bootloader) has-slot:abl:yes
+(bootloader) has-slot:bl31:yes
+(bootloader) has-slot:tzsw:yes
+(bootloader) has-slot:gsa:yes
+(bootloader) has-slot:ldfw:yes
+(bootloader) has-slot:dpm:yes
+(bootloader) has-slot:devinfo:no
+(bootloader) has-slot:mfg_data:no
+(bootloader) has-slot:system:yes
+(bootloader) has-slot:system_ext:yes
+(bootloader) has-slot:product:yes
+(bootloader) has-slot:vendor:yes
+(bootloader) has-slot:vendor_dlkm:yes
+(bootloader) has-slot:radio:yes
+(bootloader) has-slot:bootloader:yes
+(bootloader) hw-revision:MP1.0
+(bootloader) is-logical:persist:no
+(bootloader) is-logical:klog:no
+(bootloader) is-logical:misc:no
+(bootloader) is-logical:frp:no
+(bootloader) is-logical:efs:no
+(bootloader) is-logical:efs_backup:no
+(bootloader) is-logical:modem_userdata:no
+(bootloader) is-logical:metadata:no
+(bootloader) is-logical:fips:no
+(bootloader) is-logical:dtbo_a:no
+(bootloader) is-logical:vendor_boot_a:no
+(bootloader) is-logical:modem_a:no
+(bootloader) is-logical:boot_a:no
+(bootloader) is-logical:vbmeta_a:no
+(bootloader) is-logical:vbmeta_system_a:no
+(bootloader) is-logical:vbmeta_vendor_a:no
+(bootloader) is-logical:pvmfw_a:no
+(bootloader) is-logical:dtbo_b:no
+(bootloader) is-logical:vendor_boot_b:no
+(bootloader) is-logical:modem_b:no
+(bootloader) is-logical:boot_b:no
+(bootloader) is-logical:vbmeta_b:no
+(bootloader) is-logical:vbmeta_system_b:no
+(bootloader) is-logical:vbmeta_vendor_b:no
+(bootloader) is-logical:pvmfw_b:no
+(bootloader) is-logical:super:no
+(bootloader) is-logical:userdata:no
+(bootloader) is-logical:bl1_a:no
+(bootloader) is-logical:pbl_a:no
+(bootloader) is-logical:bl2_a:no
+(bootloader) is-logical:dram_train_a:no
+(bootloader) is-logical:abl_a:no
+(bootloader) is-logical:bl31_a:no
+(bootloader) is-logical:tzsw_a:no
+(bootloader) is-logical:gsa_a:no
+(bootloader) is-logical:ldfw_a:no
+(bootloader) is-logical:dpm_a:no
+(bootloader) is-logical:bl1_b:no
+(bootloader) is-logical:pbl_b:no
+(bootloader) is-logical:bl2_b:no
+(bootloader) is-logical:dram_train_b:no
+(bootloader) is-logical:abl_b:no
+(bootloader) is-logical:bl31_b:no
+(bootloader) is-logical:tzsw_b:no
+(bootloader) is-logical:gsa_b:no
+(bootloader) is-logical:ldfw_b:no
+(bootloader) is-logical:dpm_b:no
+(bootloader) is-logical:devinfo:no
+(bootloader) is-logical:mfg_data:no
+(bootloader) is-logical:system_a:yes
+(bootloader) is-logical:system_b:yes
+(bootloader) is-logical:system_ext_a:yes
+(bootloader) is-logical:system_ext_b:yes
+(bootloader) is-logical:product_a:yes
+(bootloader) is-logical:product_b:yes
+(bootloader) is-logical:vendor_a:yes
+(bootloader) is-logical:vendor_b:yes
+(bootloader) is-logical:vendor_dlkm_a:yes
+(bootloader) is-logical:vendor_dlkm_b:yes
+(bootloader) is-ramdump-mode:no
+(bootloader) is-userspace:no
+(bootloader) logical-block-size:0x1000
+(bootloader) max-download-size:0xf900000
+(bootloader) nos-production:yes
+(bootloader) off-mode-charge:1
+(bootloader) partition-size:persist:0x4000000
+(bootloader) partition-size:klog:0x1000000
+(bootloader) partition-size:misc:0x100000
+(bootloader) partition-size:frp:0x80000
+(bootloader) partition-size:efs:0xa00000
+(bootloader) partition-size:efs_backup:0x500000
+(bootloader) partition-size:modem_userdata:0x500000
+(bootloader) partition-size:metadata:0x1000000
+(bootloader) partition-size:fips:0x200000
+(bootloader) partition-size:dtbo_a:0x1000000
+(bootloader) partition-size:vendor_boot_a:0x4000000
+(bootloader) partition-size:modem_a:0xc800000
+(bootloader) partition-size:boot_a:0x4000000
+(bootloader) partition-size:vbmeta_a:0x10000
+(bootloader) partition-size:vbmeta_system_a:0x10000
+(bootloader) partition-size:vbmeta_vendor_a:0x10000
+(bootloader) partition-size:pvmfw_a:0x100000
+(bootloader) partition-size:dtbo_b:0x1000000
+(bootloader) partition-size:vendor_boot_b:0x4000000
+(bootloader) partition-size:modem_b:0xc800000
+(bootloader) partition-size:boot_b:0x4000000
+(bootloader) partition-size:vbmeta_b:0x10000
+(bootloader) partition-size:vbmeta_system_b:0x10000
+(bootloader) partition-size:vbmeta_vendor_b:0x10000
+(bootloader) partition-size:pvmfw_b:0x100000
+(bootloader) partition-size:super:0x1fc800000
+(bootloader) partition-size:userdata:0x1b91215000
+(bootloader) partition-size:bl1_a:0x3000
+(bootloader) partition-size:pbl_a:0x14000
+(bootloader) partition-size:bl2_a:0x87000
+(bootloader) partition-size:dram_train_a:0x19000
+(bootloader) partition-size:abl_a:0x200000
+(bootloader) partition-size:bl31_a:0x40000
+(bootloader) partition-size:tzsw_a:0x1400000
+(bootloader) partition-size:gsa_a:0x80000
+(bootloader) partition-size:ldfw_a:0x400000
+(bootloader) partition-size:dpm_a:0x9000
+(bootloader) partition-size:bl1_b:0x3000
+(bootloader) partition-size:pbl_b:0x14000
+(bootloader) partition-size:bl2_b:0x87000
+(bootloader) partition-size:dram_train_b:0x19000
+(bootloader) partition-size:abl_b:0x200000
+(bootloader) partition-size:bl31_b:0x40000
+(bootloader) partition-size:tzsw_b:0x1400000
+(bootloader) partition-size:gsa_b:0x80000
+(bootloader) partition-size:ldfw_b:0x400000
+(bootloader) partition-size:dpm_b:0x9000
+(bootloader) partition-size:devinfo:0x2000
+(bootloader) partition-size:mfg_data:0x334000
+(bootloader) partition-size:system_a:0x18a1000
+(bootloader) partition-size:system_b:0x7b922000
+(bootloader) partition-size:system_ext_a:0x0
+(bootloader) partition-size:system_ext_b:0x161ff000
+(bootloader) partition-size:product_a:0x0
+(bootloader) partition-size:product_b:0xa1c31000
+(bootloader) partition-size:vendor_a:0x0
+(bootloader) partition-size:vendor_b:0x1fd8c000
+(bootloader) partition-size:vendor_dlkm_a:0x0
+(bootloader) partition-size:vendor_dlkm_b:0x26dd000
+(bootloader) partition-type:persist:ext4
+(bootloader) partition-type:klog:raw
+(bootloader) partition-type:misc:raw
+(bootloader) partition-type:frp:raw
+(bootloader) partition-type:efs:ext4
+(bootloader) partition-type:efs_backup:ext4
+(bootloader) partition-type:modem_userdata:raw
+(bootloader) partition-type:metadata:raw
+(bootloader) partition-type:fips:raw
+(bootloader) partition-type:dtbo_a:raw
+(bootloader) partition-type:vendor_boot_a:raw
+(bootloader) partition-type:modem_a:raw
+(bootloader) partition-type:boot_a:raw
+(bootloader) partition-type:vbmeta_a:raw
+(bootloader) partition-type:vbmeta_system_a:raw
+(bootloader) partition-type:vbmeta_vendor_a:raw
+(bootloader) partition-type:pvmfw_a:raw
+(bootloader) partition-type:dtbo_b:raw
+(bootloader) partition-type:vendor_boot_b:raw
+(bootloader) partition-type:modem_b:raw
+(bootloader) partition-type:boot_b:raw
+(bootloader) partition-type:vbmeta_b:raw
+(bootloader) partition-type:vbmeta_system_b:raw
+(bootloader) partition-type:vbmeta_vendor_b:raw
+(bootloader) partition-type:pvmfw_b:raw
+(bootloader) partition-type:super:raw
+(bootloader) partition-type:userdata:raw
+(bootloader) partition-type:bl1_a:raw
+(bootloader) partition-type:pbl_a:raw
+(bootloader) partition-type:bl2_a:raw
+(bootloader) partition-type:dram_train_a:raw
+(bootloader) partition-type:abl_a:raw
+(bootloader) partition-type:bl31_a:raw
+(bootloader) partition-type:tzsw_a:raw
+(bootloader) partition-type:gsa_a:raw
+(bootloader) partition-type:ldfw_a:raw
+(bootloader) partition-type:dpm_a:raw
+(bootloader) partition-type:bl1_b:raw
+(bootloader) partition-type:pbl_b:raw
+(bootloader) partition-type:bl2_b:raw
+(bootloader) partition-type:dram_train_b:raw
+(bootloader) partition-type:abl_b:raw
+(bootloader) partition-type:bl31_b:raw
+(bootloader) partition-type:tzsw_b:raw
+(bootloader) partition-type:gsa_b:raw
+(bootloader) partition-type:ldfw_b:raw
+(bootloader) partition-type:dpm_b:raw
+(bootloader) partition-type:devinfo:raw
+(bootloader) partition-type:mfg_data:raw
+(bootloader) partition-type:system_a:raw
+(bootloader) partition-type:system_b:raw
+(bootloader) partition-type:system_ext_a:raw
+(bootloader) partition-type:system_ext_b:raw
+(bootloader) partition-type:product_a:raw
+(bootloader) partition-type:product_b:raw
+(bootloader) partition-type:vendor_a:raw
+(bootloader) partition-type:vendor_b:raw
+(bootloader) partition-type:vendor_dlkm_a:raw
+(bootloader) partition-type:vendor_dlkm_b:raw
+(bootloader) product:raven
+(bootloader) sbdp:pbl:no
+(bootloader) sbdp:bl2:no
+(bootloader) sbdp:bl31:no
+(bootloader) sbdp:tzsw:no
+(bootloader) sbdp:ldfw:no
+(bootloader) sbdp:abl:no
+(bootloader) sbdp:gsa:no
+(bootloader) sbdp:aoc:no
+(bootloader) sbdp:tpu:no
+(bootloader) sbdp:ta:no
+(bootloader) sbdp:tzprov:no
+(bootloader) sbdp:pkhash:no
+(bootloader) sbdp:ar-check:no
+(bootloader) sbdp:ar-update:no
+(bootloader) secure:yes
+(bootloader) secure-boot:PRODUCTION
+(bootloader) serialno:1C291FDEE004KF
+(bootloader) slot-count:2
+(bootloader) slot-fastboot-ok:a:no
+(bootloader) slot-fastboot-ok:b:yes
+(bootloader) slot-retry-count:a:3
+(bootloader) slot-retry-count:b:2
+(bootloader) slot-successful:a:no
+(bootloader) slot-successful:b:yes
+(bootloader) slot-suffixes:_a,_b
+(bootloader) slot-unbootable:a:no
+(bootloader) slot-unbootable:b:no
+(bootloader) snapshot-update-status:none
+(bootloader) storage-capacity:128 GB
+(bootloader) storage-model:HN8T05BZGKX015
+(bootloader) storage-protocol:3.1
+(bootloader) storage-rev:G001
+(bootloader) storage-serialno:N/A
+(bootloader) storage-vendor:SKhynix
+(bootloader) unlocked:yes
+(bootloader) variant:N/A
+(bootloader) version:Little-Kernel-2.0-gf51fbcb35
+(bootloader) version-baseband:g5123b-107485-221101-B-9242015
+(bootloader) version-bootloader:slider-1.2-9152140
+all: 
+Finished. Total time: 0.076s
+```
+</details>
+
+---
+
+## 2026-11-29 13:56 CST: first boot after flashing AP2A.240905.003.F1
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- User finished setup and enabled USB debugging. `adb devices -l`: `product:raven model:Pixel_6_Pro device:raven`.
+- getprop:
+  - `ro.build.fingerprint=google/raven/raven:14/AP2A.240905.003.F1/12235381:user/release-keys`
+  - `ro.build.type=user`, `ro.debuggable=0`, `ro.build.version.security_patch=2024-09-05`
+  - `ro.bootloader=slider-14.5-12088207`, `ro.boot.slot_suffix=_b`, `ro.boot.verifiedbootstate=orange`, `ro.boot.flash.locked=0`, `sys.boot_completed=1`
+  - `ro.boot.hypervisor.vm.supported`, `ro.boot.hypervisor.protected_vm.supported`, `ro.boot.hypervisor.version`: **empty**
+- `uname -a`: `Linux localhost 5.10.198-android13-4-00050-g12f3388846c3-ab11920634 #1 SMP PREEMPT Mon Jun 3 20:51:42 UTC 2024 aarch64`
+- `/proc/cmdline`, `/proc/bootconfig`, `dmesg`: permission denied (user build, no root).
+- `vm info`:
+  ```
+  VMs are not supported.
+  Hypervisor version not set.
+  /dev/kvm does not exist.
+  /dev/vfio/vfio does not exist.
+  VFIO-platform is not supported.
+  thread 'main' panicked at packages/modules/Virtualization/virtualizationmanager/src/main.rs:115:24:
+  called `Result::unwrap()` on an `Err` value: Device doesn't support protected or non-protected VMs
+  Error: Failed to connect to VirtualizationService
+  ```
+- Conclusion: the flash did not keep pKVM on; KVM is not enabled. AVF getting_started.md "Note on Pixel 6 and 6 Pro": "AVF is shipped in Pixel 6 and 6 Pro, but isn't enabled by default." Enable with `fastboot oem pkvm enable` (needs user ok).
+- Note: this AVF's `vm info` already checks `/dev/vfio/vfio` and VFIO-platform (relevant for device assignment, guest-choice.md §2).
+
+---
+
+## 2026-12-02 20:13 CST: after `fastboot oem pkvm enable`
+
+- Repo commit: `5fcd410` (+ uncommitted changes)
+- `ro.build.fingerprint=google/raven/raven:14/AP2A.240905.003.F1/12235381:user/release-keys`, `ro.boot.slot_suffix=_b`
+- `ro.boot.hypervisor.vm.supported=1`, `ro.boot.hypervisor.protected_vm.supported=1`, `ro.boot.hypervisor.version=kvm.arm-protected`
+- `ls -l /dev/kvm`: `crw-rw-rw- 1 root root 10, 232 2024-08-19 11:01 /dev/kvm`
+- `vm info`:
+  ```
+  Both protected and non-protected VMs are supported.
+  Hypervisor version: kvm.arm-protected
+  /dev/kvm exists.
+  /dev/vfio/vfio does not exist.
+  VFIO-platform is not supported.
+  Assignable devices: []
+  Available OS list: ["microdroid"]
+  ```

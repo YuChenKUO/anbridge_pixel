@@ -3,6 +3,3 @@
 *.tflite
 out/
 
-# agent instruction files (local only)
-AGENTS.md
-CLAUDE.md
